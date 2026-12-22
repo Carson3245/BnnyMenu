@@ -53,7 +53,7 @@ if (-not $Publish) { Write-Host "[*] not published; pass -Publish to create/uplo
 $tag = "v$Version"
 $title = "BnnyMenu $Version"
 if (-not $Notes) { $Notes = "BnnyUI (4 actions, Matrix theme) + BnnyInject + BnnyUpdater + be_shield.sys + YimMenuV2.dll. Auto-update manifest: latest.ini." }
-gh release view $tag --repo $Repo *> $null
+cmd /c "gh release view $tag --repo $Repo >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
     Run gh @("release", "create", $tag, $zip, "--repo", $Repo, "--title", $title, "--notes", $Notes)
 }

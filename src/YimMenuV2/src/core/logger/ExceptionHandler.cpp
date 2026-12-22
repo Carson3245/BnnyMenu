@@ -23,9 +23,11 @@ namespace YimMenu
 
 	inline static StackTrace trace;
 
-	// The filter can re-enter through its own logging. One pass per thread is
+	// The filter can re-enter through its own logging. One pass at a time is
 	// all that is safe; anything deeper goes straight to the game's handler.
-	static thread_local int s_HandlerDepth = 0;
+	// Not thread_local: a manually mapped image has no loader-allocated TLS
+	// block, so this would dereference a TEB slot the loader never set up.
+	static int s_HandlerDepth = 0;
 
 	// A single faulting instruction in a hot loop used to be resumed forever.
 	// The cap turns an unrecoverable crash into a real one instead of a hang.

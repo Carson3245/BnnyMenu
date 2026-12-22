@@ -68,16 +68,14 @@ line and the session state, and is the only surface with scanlines.
 │ MAP & VERIFY   │ SHIELD            │ GAME FOLDER               │  2 × 2 cards
 │ LAUNCH GAME    │ BATTLE-EYE        │ GAME PROCESS              │
 │ INJECT         ├──────────────────────────────────────────────┤
-│ DUMP BE        │ LOG                                      3   │
-│ UNINSTALL      │                                               │
-│ REFRESH        │                                               │
+│ REFRESH        │ LOG                                      3   │
 │                │                                               │
 │ keyboard       │                                               │
 └────────────────┴──────────────────────────────────────────────┘
 ```
 
-- Left rail: 196 px wide, primary action 52 px tall, five secondary actions
-  40 px tall with 8 px gaps. The rail sits on a solid `kBg` plate with a 1 px
+- Left rail: 196 px wide, primary action 52 px tall, three secondary actions
+  40 px tall with 8 px gaps (`LAUNCH GAME`, `INJECT`, `REFRESH`). The rail sits on a solid `kBg` plate with a 1 px
   right rule, so rain never crosses the button stack or the hint text.
 - Right column: 2 × 2 cards, 70 px tall, 12 px gaps, over a log that takes the
   remaining height.

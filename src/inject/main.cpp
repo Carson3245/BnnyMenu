@@ -563,73 +563,93 @@ namespace
         0xC3                                // 28 ret
     };
 
+    // Loader and entry both call into the target, so both align RSP before
+    // the first call. The hijack route interrupts a running thread and keeps
+    // its stack pointer: RSP at stub entry is whatever the interrupted
+    // instruction left (mod 16 = 0 for a function body, 8 for a call), and a
+    // fixed `sub rsp, 0x28` turns one of those into a misaligned call into
+    // LoadLibraryA / DllMain, where an SSE spill (`movaps [rsp+..]`) faults
+    // the game thread. Saving rbp, rounding rsp down to 16 and restoring rsp
+    // from rbp before the pops makes the stub independent of the route.
+    //
     // Loader: name pointers at data[9], count at data[10], LoadLibraryA at
-    // data[8]. imm64 at 0x0B, loop at 0x33, epilogue at 0x50. Results are
-    // ignored; the injector re-walks the target.
+    // data[8]. imm64 at 0x13, loop at 0x3B, epilogue at 0x58.
     const BYTE kLoadStub[] = {
         0x53,                               // 00 push rbx
         0x41, 0x54,                         // 01 push r12
         0x41, 0x55,                         // 03 push r13
-        0x48, 0x83, 0xEC, 0x20,             // 05 sub rsp, 0x20
-        0x48, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // 09 mov rbx, imm64
-        0xBA, 0x01, 0x00, 0x00, 0x00,       // 13 mov edx, 1
-        0x87, 0x53, 0x68,                   // 18 xchg [rbx+68h], edx
-        0x85, 0xD2,                         // 1B test edx, edx
-        0x75, 0x31,                         // 1D jnz 0x50
-        0xC7, 0x43, 0x60, 0x01, 0x00, 0x00, 0x00, // 1F mov dword [rbx+60h], 1
-        0x4C, 0x8B, 0x63, 0x48,             // 26 mov r12, [rbx+48h]
-        0x4C, 0x8B, 0x6B, 0x50,             // 2A mov r13, [rbx+50h]
-        0x4D, 0x85, 0xED,                   // 2E test r13, r13
-        0x74, 0x1D,                         // 31 jz 0x50
-        0x49, 0x8B, 0x0C, 0x24,             // 33 mov rcx, [r12]
-        0x48, 0x8B, 0x43, 0x40,             // 37 mov rax, [rbx+40h]
-        0xFF, 0xD0,                         // 3B call rax
-        0x49, 0x83, 0xC4, 0x08,             // 3D add r12, 8
-        0x49, 0xFF, 0xCD,                   // 41 dec r13
-        0x75, 0xED,                         // 44 jnz 0x33
-        0x48, 0x8B, 0x53, 0x28,             // 46 mov rdx, [rbx+28h]
-        0xC7, 0x02, 0x01, 0x00, 0x00, 0x00, // 4A mov dword [rdx], 1
-        0x48, 0x83, 0xC4, 0x20,             // 50 add rsp, 0x20
-        0x41, 0x5D,                         // 54 pop r13
-        0x41, 0x5C,                         // 56 pop r12
-        0x5B,                               // 58 pop rbx
-        0xC3                                // 59 ret
+        0x55,                               // 05 push rbp
+        0x48, 0x89, 0xE5,                   // 06 mov rbp, rsp
+        0x48, 0x83, 0xE4, 0xF0,             // 09 and rsp, -16
+        0x48, 0x83, 0xEC, 0x20,             // 0D sub rsp, 0x20
+        0x48, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // 11 mov rbx, imm64
+        0xBA, 0x01, 0x00, 0x00, 0x00,       // 1B mov edx, 1
+        0x87, 0x53, 0x68,                   // 20 xchg [rbx+68h], edx
+        0x85, 0xD2,                         // 23 test edx, edx
+        0x75, 0x31,                         // 25 jnz 0x58
+        0xC7, 0x43, 0x60, 0x01, 0x00, 0x00, 0x00, // 27 mov dword [rbx+60h], 1
+        0x4C, 0x8B, 0x63, 0x48,             // 2E mov r12, [rbx+48h]
+        0x4C, 0x8B, 0x6B, 0x50,             // 32 mov r13, [rbx+50h]
+        0x4D, 0x85, 0xED,                   // 36 test r13, r13
+        0x74, 0x1D,                         // 39 jz 0x58
+        0x49, 0x8B, 0x0C, 0x24,             // 3B mov rcx, [r12]
+        0x48, 0x8B, 0x43, 0x40,             // 3F mov rax, [rbx+40h]
+        0xFF, 0xD0,                         // 43 call rax
+        0x49, 0x83, 0xC4, 0x08,             // 45 add r12, 8
+        0x49, 0xFF, 0xCD,                   // 49 dec r13
+        0x75, 0xED,                         // 4C jnz 0x3B
+        0x48, 0x8B, 0x53, 0x28,             // 4E mov rdx, [rbx+28h]
+        0xC7, 0x02, 0x01, 0x00, 0x00, 0x00, // 52 mov dword [rdx], 1
+        0x48, 0x89, 0xEC,                   // 58 mov rsp, rbp
+        0x5D,                               // 5B pop rbp
+        0x41, 0x5D,                         // 5C pop r13
+        0x41, 0x5C,                         // 5E pop r12
+        0x5B,                               // 60 pop rbx
+        0xC3                                // 61 ret
     };
 
-    // Entry stub. Claim gate, progress at data[12], imm64 at 0x07,
-    // epilogue at 0x53, skip at 0x38.
+    // Entry stub. Claim gate, progress at data[12], imm64 at 0x0F,
+    // RtlAddFunctionTable skip at 0x31, entry call at 0x40, epilogue at 0x5B.
     const BYTE kEntryStub[] = {
         0x53,                               // 00 push rbx
-        0x48, 0x83, 0xEC, 0x20,             // 01 sub rsp, 0x20
-        0x48, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // 05 mov rbx, imm64
-        0xBA, 0x01, 0x00, 0x00, 0x00,       // 0F mov edx, 1
-        0x87, 0x53, 0x68,                   // 14 xchg [rbx+68h], edx
-        0x85, 0xD2,                         // 17 test edx, edx
-        0x75, 0x38,                         // 19 jnz 0x53
-        0xC7, 0x43, 0x60, 0x01, 0x00, 0x00, 0x00, // 1B mov dword [rbx+60h], 1
-        0x48, 0x8B, 0x43, 0x18,             // 22 mov rax, [rbx+18h] RtlAddFunctionTable
-        0x48, 0x85, 0xC0,                   // 26 test rax, rax
-        0x74, 0x0D,                         // 29 jz 0x38
-        0x48, 0x8B, 0x4B, 0x10,             // 2B mov rcx, [rbx+10h] pdata
-        0x8B, 0x53, 0x20,                   // 2F mov edx, [rbx+20h]  count
-        0x4C, 0x8B, 0x43, 0x08,             // 32 mov r8, [rbx+08h]   base
-        0xFF, 0xD0,                         // 36 call rax
-        0x48, 0x8B, 0x03,                   // 38 mov rax, [rbx]      entry
-        0x48, 0x8B, 0x4B, 0x08,             // 3B mov rcx, [rbx+08h]  hinst
-        0xBA, 0x01, 0x00, 0x00, 0x00,       // 3F mov edx, 1
-        0x45, 0x31, 0xC0,                   // 44 xor r8d, r8d
-        0xFF, 0xD0,                         // 47 call rax
-        0x48, 0x8B, 0x53, 0x28,             // 49 mov rdx, [rbx+28h] flag
-        0xC7, 0x02, 0x01, 0x00, 0x00, 0x00, // 4D mov dword [rdx], 1
-        0x48, 0x83, 0xC4, 0x20,             // 53 add rsp, 0x20
-        0x5B,                               // 57 pop rbx
-        0xC3                                // 58 ret
+        0x55,                               // 01 push rbp
+        0x48, 0x89, 0xE5,                   // 02 mov rbp, rsp
+        0x48, 0x83, 0xE4, 0xF0,             // 05 and rsp, -16
+        0x48, 0x83, 0xEC, 0x20,             // 09 sub rsp, 0x20
+        0x48, 0xBB, 0, 0, 0, 0, 0, 0, 0, 0, // 0D mov rbx, imm64
+        0xBA, 0x01, 0x00, 0x00, 0x00,       // 17 mov edx, 1
+        0x87, 0x53, 0x68,                   // 1C xchg [rbx+68h], edx
+        0x85, 0xD2,                         // 1F test edx, edx
+        0x75, 0x38,                         // 21 jnz 0x5B
+        0xC7, 0x43, 0x60, 0x01, 0x00, 0x00, 0x00, // 23 mov dword [rbx+60h], 1
+        0x48, 0x8B, 0x43, 0x18,             // 2A mov rax, [rbx+18h] RtlAddFunctionTable
+        0x48, 0x85, 0xC0,                   // 2E test rax, rax
+        0x74, 0x0D,                         // 31 jz 0x40
+        0x48, 0x8B, 0x4B, 0x10,             // 33 mov rcx, [rbx+10h] pdata
+        0x8B, 0x53, 0x20,                   // 37 mov edx, [rbx+20h]  count
+        0x4C, 0x8B, 0x43, 0x08,             // 3A mov r8, [rbx+08h]   base
+        0xFF, 0xD0,                         // 3E call rax
+        0x48, 0x8B, 0x03,                   // 40 mov rax, [rbx]      entry
+        0x48, 0x8B, 0x4B, 0x08,             // 43 mov rcx, [rbx+08h]  hinst
+        0xBA, 0x01, 0x00, 0x00, 0x00,       // 47 mov edx, 1
+        0x45, 0x31, 0xC0,                   // 4C xor r8d, r8d
+        0xFF, 0xD0,                         // 4F call rax
+        0x48, 0x8B, 0x53, 0x28,             // 51 mov rdx, [rbx+28h] flag
+        0xC7, 0x02, 0x01, 0x00, 0x00, 0x00, // 55 mov dword [rdx], 1
+        0x48, 0x89, 0xEC,                   // 5B mov rsp, rbp
+        0x5D,                               // 5E pop rbp
+        0x5B,                               // 5F pop rbx
+        0xC3                                // 60 ret
     };
 
     struct StubPage
     {
         static constexpr uint64_t kCode = 0x000;
-        static constexpr uint64_t kSpin = 0x040; // same body, spin epilogue for hijack
+        // 0x100, not 0x40: the ret copy of the loader (98 bytes) and entry (97
+        // bytes) stubs runs past 0x40, and the spin copy written at 0x40 used
+        // to be clobbered by the ret copy's tail (or vice versa) whenever the
+        // thread route ran the ret copy. One copy per 0x100 slot cannot overlap.
+        static constexpr uint64_t kSpin = 0x100; // same body, spin epilogue for hijack
         // Data lives in its own pages: the code page is raised to execute/read
         // before a stub runs, and the stub must still be able to write its own
         // progress and flag.
@@ -642,7 +662,10 @@ namespace
         static constexpr uint64_t kClaim = 0x1068; // data[13], one runner per page
 
         uint64_t address = 0;
-        bool liveThread = false;     // the stub published entry (stage >= 1)
+        // A stage touched this page (entered, created a thread or left one
+        // parked). The next stage must run from a fresh allocation rather than
+        // rewrite bytes under a live RIP.
+        bool liveThread = false;
         bool threadCreated = false;  // the kernel made a thread object for this page
         std::vector<BYTE> bytes;
 
@@ -650,6 +673,15 @@ namespace
         {
             return reinterpret_cast<uint64_t*>(const_cast<BYTE*>(bytes.data()) + kData + slot * 8);
         }
+    };
+
+    // One record per allocated stub page. A page marked keep has a thread that
+    // may still return into it (in flight in a call the stub made, unrestored,
+    // or created but never reported entry); it must never be freed or rewritten.
+    struct StubAllocation
+    {
+        uint64_t address = 0;
+        bool keep = false;
     };
 
     // Process exit codes are application-defined. Every stop prints its name so
@@ -723,7 +755,16 @@ namespace
         uint32_t threads = 0;
         uint32_t index = 0;
         bool done = false;     // the stub set the completion flag
+        bool created = false;  // route created a thread object for this page
+        bool parked = false;   // hijack left a thread in flight on this page
     };
+
+    // Step codes from drv.h: steps[MC_STEP_INFLIGHT] counts threads still inside
+    // a call the stub made, steps[MC_STEP_UNRESTORED] threads whose contexts
+    // could not be put back. Either one means a live thread may still be parked
+    // inside the stub page.
+    constexpr uint32_t kStepInflight = 5;
+    constexpr uint32_t kStepUnrestored = 9;
 
     struct ExecReport
     {
@@ -732,9 +773,81 @@ namespace
         int winner = -1;
         uint32_t bestStage = 0;       // highest progress any route reported
         bool anyThreadCreated = false;
+        bool anyThreadParked = false; // a thread may still have RIP in the stub page
 
         bool ran() const { return winner >= 0; }
     };
+
+    bool NewStubPage(DWORD pid, StubPage& stub, std::vector<StubAllocation>& pages)
+    {
+        const uint64_t page = RemoteAlloc(pid, 0x6000, PAGE_READWRITE);
+        if (!page)
+            return false;
+        pages.push_back(StubAllocation{page, false});
+        stub.address = page;
+        stub.bytes.assign(0x6000, 0);
+        stub.liveThread = false;
+        stub.threadCreated = false;
+        return true;
+    }
+
+    // True when a delivery route reached this page: a completed route, a stage
+    // write, a created thread or a parked hijack thread. Such a page is never
+    // rewritten for the next stage; a fresh page is allocated in its place.
+    bool StubPageActive(const ExecReport& facts)
+    {
+        return facts.ran() || facts.bestStage >= 1 || facts.anyThreadCreated ||
+               facts.anyThreadParked;
+    }
+
+    // True when a live thread may still have RIP in the page: the driver left a
+    // hijacked thread in flight or unrestored, a created thread never reported
+    // completion (it may enter the stub later), or the stub entered without
+    // ever setting the flag. The page stays mapped for the session.
+    bool StubPageStuck(const ExecReport& facts)
+    {
+        return facts.anyThreadParked ||
+               (facts.anyThreadCreated && !facts.ran()) ||
+               (facts.bestStage >= 1 && !facts.ran());
+    }
+
+    void RecordStubPage(const StubPage& stub, std::vector<StubAllocation>& pages,
+                        const ExecReport& facts)
+    {
+        if (!StubPageStuck(facts))
+            return;
+        for (StubAllocation& page : pages)
+        {
+            if (page.address == stub.address)
+            {
+                page.keep = true;
+                return;
+            }
+        }
+    }
+
+    void ReleaseStubPages(DWORD pid, std::vector<StubAllocation>& pages)
+    {
+        bool freeAny = false;
+        for (const StubAllocation& page : pages)
+            freeAny = freeAny || !page.keep;
+        // The ret copy writes the flag before its epilogue and ret; give that
+        // tail a preemption window before unmapping any page that is released.
+        if (freeAny)
+            Sleep(50);
+
+        for (const StubAllocation& page : pages)
+        {
+            if (page.keep)
+            {
+                wprintf(L"[!] a thread may still be in stub page 0x%llx; page left mapped\n",
+                        static_cast<unsigned long long>(page.address));
+                continue;
+            }
+            RemoteFree(pid, page.address);
+        }
+        pages.clear();
+    }
 
     void AddRoute(ExecReport& report, const RouteResult& route)
     {
@@ -751,8 +864,10 @@ namespace
 
         if (route.stage > report.bestStage)
             report.bestStage = route.stage;
-        if (route.threads != 0)
+        if (route.created)
             report.anyThreadCreated = true;
+        if (route.parked)
+            report.anyThreadParked = true;
 
         if (route.done && report.winner < 0)
             report.winner = report.count - 1;
@@ -810,6 +925,11 @@ namespace
                 route.threads = request.thread_count;
                 route.index = request.thread_index;
                 route.done = request.completed != 0;
+                // The flag being set and the thread being put back are two
+                // different facts. A thread counted in flight or unrestored is
+                // still parked in the stub page and the driver leaves it there.
+                route.parked = request.steps[kStepInflight] != 0 ||
+                               request.steps[kStepUnrestored] != 0;
                 AddRoute(facts, route);
 
                 if (!request.completed)
@@ -862,6 +982,7 @@ namespace
                 route.threads = request.thread_count;
                 route.index = request.thread_index;
                 route.done = request.completed != 0;
+                route.created = request.thread_count != 0;
                 AddRoute(facts, route);
 
                 if (result)
@@ -879,11 +1000,13 @@ namespace
         return facts.ran();
     }
 
-    // Two copies of every stub share one page. The ret copy serves the routes
-    // that were called (an APC returns into the dispatcher). The spin copy
-    // serves hijack: that thread was interrupted, not called, so there is no
-    // return address that belongs to it, and the driver restores its context
-    // after the flag is set.
+    // Two copies of every stub share one page, in disjoint slots: the ret copy
+    // at kCode (0x000) for a called delivery, the spin copy at kSpin (0x100)
+    // for hijack, where the interrupted thread has no return address of its own
+    // and the driver restores its context after the flag is set. The slot gap
+    // is larger than either stub body; at the old 0x40 offset the second copy
+    // overwrote the tail of the first, so a route that ran the ret copy jumped
+    // into the middle of the other stub.
     void WriteStub(StubPage& stub, const BYTE* code, size_t length, size_t immOffset,
                    uint64_t dataAddress)
     {
@@ -995,9 +1118,11 @@ namespace
                 received == dataAddress ? L"" : L"  (mismatch)");
 
         // Never free a page a thread may be executing. stage >= 1 is the stub's
-        // own report that it entered; a created thread alone does not prove it.
-        if (facts.bestStage >= 1)
-            wprintf(L"[!] stub entered and did not finish; page 0x%llx left mapped\n",
+        // own report that it entered; a created thread that never reported a
+        // stage can still enter the stub later; in-flight/unrestored means the
+        // hijack route parked a thread in this page even when the flag was set.
+        if (facts.bestStage >= 1 || facts.anyThreadCreated || facts.anyThreadParked)
+            wprintf(L"[!] the stub may still have a thread in it; page 0x%llx left mapped\n",
                     static_cast<unsigned long long>(page));
         else
             RemoteFree(pid, page);
@@ -1005,8 +1130,8 @@ namespace
         return completed;
     }
 
-    int LoadMissingModules(DWORD pid, StubPage& stub, const std::vector<std::string>& names,
-                           uint64_t loadLibraryA)
+    int LoadMissingModules(DWORD pid, StubPage& stub, std::vector<StubAllocation>& pages,
+                           const std::vector<std::string>& names, uint64_t loadLibraryA)
     {
         if (names.empty())
             return kOk;
@@ -1016,10 +1141,10 @@ namespace
         {
             wprintf(L"[-] dependency list too large (%zu > %zu)\n", names.size(),
                     pointerSlots);
-            return kProbeStage;
+            return kLoaderStage;
         }
 
-        const uint64_t dataAddress = stub.address + StubPage::kData;
+        uint64_t dataAddress = stub.address + StubPage::kData;
         uint64_t* data = stub.Data(0);
 
         // Phase 1: one page, one claim, one flag. The stub writes only to its
@@ -1035,7 +1160,7 @@ namespace
 
         DisarmStub(pid, stub);
         if (!ArmStub(pid, stub))
-            return false;
+            return kProbeStage;
 
         MC_EXEC probe{};
         ExecReport probeFacts;
@@ -1046,7 +1171,8 @@ namespace
         PrintVerdict(L"probe", probeFacts, probeOk);
 
         // Only the stub's own progress proves it is executing the page.
-        stub.liveThread = probeFacts.bestStage >= 1;
+        RecordStubPage(stub, pages, probeFacts);
+        stub.liveThread = StubPageActive(probeFacts);
         stub.threadCreated = stub.threadCreated || probeFacts.anyThreadCreated;
 
         if (probeOk)
@@ -1068,10 +1194,29 @@ namespace
 
         // Phase 2: load the dependency owners. The result is not needed; the
         // walk after this stage sees every loader-created module.
+        //
+        // A probe that reached the page retires it: the thread may still be in
+        // the ret epilogue or parked on the spin copy, so the loader stub is
+        // written to a fresh page instead of over a live RIP.
+        if (StubPageActive(probeFacts))
+        {
+            const uint64_t previous = stub.address;
+            if (!NewStubPage(pid, stub, pages))
+            {
+                wprintf(L"[-] loader stub page allocation failed\n");
+                return kStubAlloc;
+            }
+            dataAddress = stub.address + StubPage::kData;
+            data = stub.Data(0);
+            wprintf(L"[*] probe used stub page 0x%llx; loader stage uses 0x%llx\n",
+                    static_cast<unsigned long long>(previous),
+                    static_cast<unsigned long long>(stub.address));
+        }
+
         *reinterpret_cast<uint32_t*>(stub.bytes.data() + StubPage::kClaim) = 0;
         *reinterpret_cast<uint32_t*>(stub.bytes.data() + StubPage::kStage) = 0;
 
-        WriteStub(stub, kLoadStub, sizeof(kLoadStub), 0x0B, dataAddress);
+        WriteStub(stub, kLoadStub, sizeof(kLoadStub), 0x13, dataAddress);
 
         data[5] = stub.address + StubPage::kFlag;
         data[8] = loadLibraryA;
@@ -1085,7 +1230,7 @@ namespace
             if (nameCursor + length > stub.bytes.size())
             {
                 wprintf(L"[-] name arena overflow at %hs\n", names[i].c_str());
-                return false;
+                return kLoaderStage;
             }
 
             std::memcpy(stub.bytes.data() + nameCursor, names[i].c_str(), length);
@@ -1098,7 +1243,7 @@ namespace
 
         DisarmStub(pid, stub);
         if (!ArmStub(pid, stub))
-            return false;
+            return kLoaderStage;
 
         wprintf(L"[*] loader stub 0x%llx LoadLibraryA 0x%llx deps %zu\n",
                 static_cast<unsigned long long>(stub.address),
@@ -1118,11 +1263,14 @@ namespace
         {
             wprintf(L"[*] loader flag arrived after the route returned\n");
             loadOk = true;
+            if (loadFacts.count > 0)
+                loadFacts.winner = 0;
         }
 
         PrintVerdict(L"loader", loadFacts, loadOk);
 
-        stub.liveThread = loadFacts.bestStage >= 1;
+        RecordStubPage(stub, pages, loadFacts);
+        stub.liveThread = StubPageActive(loadFacts);
         stub.threadCreated = stub.threadCreated || loadFacts.anyThreadCreated;
 
         if (!loadOk)
@@ -1307,6 +1455,26 @@ int wmain(int argc, wchar_t** argv)
             static_cast<unsigned long long>(pe.image.size()),
             pe.nt->OptionalHeader.AddressOfEntryPoint, pe.sectionCount);
 
+    // Static TLS is the one directory a manual map cannot satisfy. A thread_local
+    // read compiles to `mov rax, gs:[58h]` (TEB.ThreadLocalStoragePointer), an
+    // index taken from the dword at AddressOfIndex, then `[rax + index*8]`. This
+    // mapper never asks the loader for a slot, never writes that index and never
+    // copies the raw template, so the read lands in whatever a system DLL left
+    // at slot 0. The Dec 22 YimMenuV2 build carried exactly that (TLS directory
+    // at RVA 0x5a3c80, a `thread_local int` in its exception filter, callbacks
+    // table all zero), which is a fault inside GTA with no injector line to
+    // explain it. Refuse the image up front and say why.
+    {
+        const IMAGE_DATA_DIRECTORY& tls = pe.Directory(IMAGE_DIRECTORY_ENTRY_TLS);
+        if (tls.VirtualAddress != 0 && tls.Size != 0)
+        {
+            wprintf(L"[-] image declares static TLS (directory rva 0x%lx, size 0x%lx); a manual "
+                    L"map has no loader-allocated TLS slot\n",
+                    tls.VirtualAddress, tls.Size);
+            return StopAt(kBadImage, L"image requires loader TLS");
+        }
+    }
+
     std::vector<Module> targetModules;
     if (!WalkTarget(pid, targetModules))
     {
@@ -1391,29 +1559,18 @@ int wmain(int argc, wchar_t** argv)
     // Read/write at rest. The code page is raised to execute/read per phase and
     // dropped back before the next rewrite, so the target never holds a page
     // that is writable and executable at the same time.
-    const uint64_t stubAddress = RemoteAlloc(pid, 0x6000, PAGE_READWRITE);
-    if (!stubAddress)
-    {
-        return StopAt(kStubAlloc);
-    }
-
+    // Every stub page is tracked. A page a thread may still be in is kept
+    // mapped; only pages with no remaining thread are released after a grace.
+    std::vector<StubAllocation> stubPages;
     StubPage stub;
-    stub.address = stubAddress;
-    stub.bytes.assign(0x6000, 0);
+    if (!NewStubPage(pid, stub, stubPages))
+        return StopAt(kStubAlloc);
 
-    const int depStage = LoadMissingModules(pid, stub, loadList, loadLibraryA);
+    const int depStage =
+        LoadMissingModules(pid, stub, stubPages, loadList, loadLibraryA);
     if (depStage != kOk)
     {
-        if (stub.liveThread)
-            wprintf(L"[!] stub entered and did not finish; page 0x%llx left mapped\n",
-                    static_cast<unsigned long long>(stubAddress));
-        else if (stub.threadCreated)
-            wprintf(L"[!] thread object exists but the stub never reported entry; "
-                    L"page 0x%llx left mapped\n",
-                    static_cast<unsigned long long>(stubAddress));
-        else
-            RemoteFree(pid, stubAddress);
-
+        ReleaseStubPages(pid, stubPages);
         return StopAt(depStage);
     }
 
@@ -1450,7 +1607,7 @@ int wmain(int argc, wchar_t** argv)
                 wprintf(L"    %hs!%hs (owner %ls)\n", fix.source.c_str(), fix.symbol.c_str(),
                         fix.owner.c_str());
         }
-        RemoteFree(pid, stubAddress);
+        ReleaseStubPages(pid, stubPages);
         return StopAt(kImports);
     }
 
@@ -1462,7 +1619,7 @@ int wmain(int argc, wchar_t** argv)
     if (!remoteBase)
     {
         wprintf(L"[-] image allocation failed\n");
-        RemoteFree(pid, stubAddress);
+        ReleaseStubPages(pid, stubPages);
         return StopAt(kImageAlloc);
     }
 
@@ -1508,7 +1665,7 @@ int wmain(int argc, wchar_t** argv)
     {
         wprintf(L"[-] image write failed\n");
         RemoteFree(pid, remoteBase);
-        RemoteFree(pid, stubAddress);
+        ReleaseStubPages(pid, stubPages);
         return StopAt(kImageWrite);
     }
     wprintf(L"[+] image written at 0x%llx (%zu bytes)\n",
@@ -1538,16 +1695,17 @@ int wmain(int argc, wchar_t** argv)
     // costs 24 KB and removes the class.
     if (stub.liveThread)
     {
-        const uint64_t fresh = RemoteAlloc(pid, 0x6000, PAGE_READWRITE);
-        if (!fresh)
+        const uint64_t previous = stub.address;
+        if (!NewStubPage(pid, stub, stubPages))
+        {
+            wprintf(L"[-] entry stub page allocation failed\n");
+            ReleaseStubPages(pid, stubPages);
             return StopAt(kStubAlloc);
+        }
 
-        wprintf(L"[*] previous stub page is live, entry stage uses 0x%llx\n",
-                static_cast<unsigned long long>(fresh));
-        stub.address = fresh;
-        stub.bytes.assign(0x6000, 0);
-        stub.liveThread = false;
-        stub.threadCreated = false;
+        wprintf(L"[*] previous stub page 0x%llx is live, entry stage uses 0x%llx\n",
+                static_cast<unsigned long long>(previous),
+                static_cast<unsigned long long>(stub.address));
     }
 
     // Entry stub.
@@ -1555,7 +1713,7 @@ int wmain(int argc, wchar_t** argv)
     *reinterpret_cast<uint32_t*>(stub.bytes.data() + StubPage::kStage) = 0;
 
     const uint64_t dataAddress = stub.address + StubPage::kData;
-    WriteStub(stub, kEntryStub, sizeof(kEntryStub), 0x07, dataAddress);
+    WriteStub(stub, kEntryStub, sizeof(kEntryStub), 0x0F, dataAddress);
 
     uint64_t* data = stub.Data(0);
     data[0] = remoteBase + pe.nt->OptionalHeader.AddressOfEntryPoint;
@@ -1587,7 +1745,10 @@ int wmain(int argc, wchar_t** argv)
 
     DisarmStub(pid, stub);
     if (!ArmStub(pid, stub))
+    {
+        ReleaseStubPages(pid, stubPages);
         return StopAt(kEntryWrite);
+    }
 
     MC_EXEC result{};
     ExecReport entryFacts;
@@ -1603,7 +1764,13 @@ int wmain(int argc, wchar_t** argv)
     {
         wprintf(L"[*] entry flag arrived after the route returned\n");
         started = true;
+        if (entryFacts.count > 0)
+            entryFacts.winner = 0;
     }
+
+    // Mark the entry page before any exit: a route that left a parked or
+    // not-yet-started thread keeps this page mapped even on failure.
+    RecordStubPage(stub, stubPages, entryFacts);
 
     if (!started)
     {
@@ -1611,6 +1778,7 @@ int wmain(int argc, wchar_t** argv)
 
         if (entryFacts.bestStage >= 1)
             wprintf(L"[!] entry stub started and did not finish; DllMain ran or faulted\n");
+        ReleaseStubPages(pid, stubPages);
         return StopAt(kEntryStage);
     }
 
@@ -1620,19 +1788,28 @@ int wmain(int argc, wchar_t** argv)
                                             pe.nt->OptionalHeader.AddressOfEntryPoint),
             pid);
 
-    // The stub page is dead the instant the completion flag is set. The APC
-    // dispatcher still has a few epilogue instructions to run on the target
-    // thread, so give it a preemption window before releasing the page.
-    Sleep(50);
-    RemoteFree(pid, stubAddress);
+    // The stub page is dead only when no thread can still be standing in it.
+    // The old release slept 50 ms and freed unconditionally. A thread counted
+    // in flight (inside LoadLibraryA/DllMain the stub called) or unrestored
+    // (its context could not be written back) is left parked in this page by
+    // the driver: when it returns from the call it lands on the spin epilogue
+    // in the same page. Freeing the page recycles those PTEs, and the parked
+    // game thread executes whichever private allocation reuses the address --
+    // a DEP fault, or a jump into zeroes, reported by WER as exception 0 with
+    // the faulting module "unknown". In-flight/unrestored is the driver's own
+    // report; when it is set, the 24 KB page stays mapped for the session.
+    // ReleaseStubPages waits the 50 ms preemption window, frees every page no
+    // route marked keep, and logs each page left mapped for a parked thread.
+    ReleaseStubPages(pid, stubPages);
 
     // The holder of the device handle is this process, so the hide and the
     // handle strip happen here, before the verify reads. Both go through the
     // kernel and do not need a user-mode handle to the game.
     if (HideRemoteImage(pid, remoteBase, pe.nt->OptionalHeader.SizeOfImage))
         wprintf(L"[+] menu image hidden from the PEB and the VAD tree\n");
-    else if (GetLastError() == 1168) // STATUS_NOT_FOUND: manual map has no PEB entry
-        wprintf(L"[+] menu image hidden from the VAD tree (no PEB entry)\n");
+    else if (GetLastError() == 1168) // ERROR_NOT_FOUND -> STATUS_NOT_FOUND
+        wprintf(L"[*] hide-module: image has no PEB entry and VAD surgery is off in this "
+                L"driver build; no loader list names it\n");
     else
         wprintf(L"[!] hide-module failed (%lu)\n", GetLastError());
 
@@ -1708,6 +1885,13 @@ int wmain(int argc, wchar_t** argv)
             }
         }
         test.Check(sectionsFit, L"every section ends inside SizeOfImage");
+
+        // A TLS directory here means the image reads a loader-allocated TLS
+        // slot this mapper does not provide. Catch it before the game does.
+        const IMAGE_DATA_DIRECTORY& tlsDirectory = pe.Directory(IMAGE_DIRECTORY_ENTRY_TLS);
+        test.Check(tlsDirectory.VirtualAddress == 0 && tlsDirectory.Size == 0,
+                   L"image needs no static TLS (manual map has no TLS slot)",
+                   L"TLS directory present");
 
         // Imports are planned against this process's own module table: the
         // same walk, the same name comparison, the same forwarder handling.
@@ -1795,14 +1979,22 @@ int wmain(int argc, wchar_t** argv)
 
         bool stubsOk = sizeof(kProbeStub) == 41 && kProbeStub[0] == 0x48 && kProbeStub[1] == 0xB8 &&
                        disp(kProbeStub, 0x14) == 0x28;
-        stubsOk = stubsOk && sizeof(kLoadStub) == 90 && kLoadStub[9] == 0x48 &&
-                  kLoadStub[0x0A] == 0xBB && disp(kLoadStub, 0x1D) == 0x50 &&
-                  disp(kLoadStub, 0x31) == 0x50 && disp(kLoadStub, 0x44) == 0x33;
-        stubsOk = stubsOk && sizeof(kEntryStub) == 89 && kEntryStub[5] == 0x48 &&
-                  kEntryStub[6] == 0xBB && disp(kEntryStub, 0x19) == 0x53 &&
-                  disp(kEntryStub, 0x29) == 0x38;
-        wprintf(L"  stubs probe %zu, load %zu, entry %zu bytes\n", sizeof(kProbeStub),
-                sizeof(kLoadStub), sizeof(kEntryStub));
+        stubsOk = stubsOk && sizeof(kLoadStub) == 98 && kLoadStub[0x11] == 0x48 &&
+                  kLoadStub[0x12] == 0xBB && disp(kLoadStub, 0x25) == 0x58 &&
+                  disp(kLoadStub, 0x39) == 0x58 && disp(kLoadStub, 0x4C) == 0x3B;
+        stubsOk = stubsOk && sizeof(kEntryStub) == 97 && kEntryStub[0x0D] == 0x48 &&
+                  kEntryStub[0x0E] == 0xBB && disp(kEntryStub, 0x21) == 0x5B &&
+                  disp(kEntryStub, 0x31) == 0x40;
+        // Both call-bearing stubs round RSP down to 16 before the first call:
+        // `and rsp, -16` = 48 83 E4 F0. The spin copy must sit past both bodies.
+        stubsOk = stubsOk && kLoadStub[0x09] == 0x48 && kLoadStub[0x0A] == 0x83 &&
+                  kLoadStub[0x0B] == 0xE4 && kLoadStub[0x0C] == 0xF0 &&
+                  kEntryStub[0x05] == 0x48 && kEntryStub[0x06] == 0x83 &&
+                  kEntryStub[0x07] == 0xE4 && kEntryStub[0x08] == 0xF0 &&
+                  StubPage::kSpin >= sizeof(kLoadStub) + 2 && StubPage::kSpin >= sizeof(kEntryStub) + 2;
+        wprintf(L"  stubs probe %zu, load %zu, entry %zu bytes, spin copy at +0x%llx\n",
+                sizeof(kProbeStub), sizeof(kLoadStub), sizeof(kEntryStub),
+                static_cast<unsigned long long>(StubPage::kSpin));
         test.Check(stubsOk, L"probe/load/entry stubs decode to their intended targets");
 
         // The driver's resolver, exercised here without loading it. The anchor

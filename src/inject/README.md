@@ -26,21 +26,31 @@ into its process.
 
 ## Crash fixes
 
-1. **TLS removed from the menu image.** `ExceptionHandler.cpp` held the only
-   `thread_local` in YimMenuV2. A manually mapped image has no loader-created
-   TLS index or per-thread TLS block, so any access resolves through a TEB slot
-   the loader never initialised. The variable is now a plain `static int`, and
-   `YimMenuV2.dll` exports no Thread Storage Directory (verified with
-   `dumpbin /headers`). This was the trigger for the `script callback faulted`
-   cascade after the first script tick.
-2. **Stub page released after entry.** The 0x6000 RX page used by the entry
-   shim was leaked in the target on success. It is now freed after a short
-   preemption window once the completion flag is set.
-3. **Hide result accepts STATUS_NOT_FOUND.** A manual map has no PEB entry, so
-   the second `MC_IOCTL_HIDE_MODULE` can return 1168 after the VAD is already
-   hidden. That state now reports success instead of `hide-module failed`.
+1. **TLS removed from the menu image; TLS-declaring images refused.**
+   `ExceptionHandler.cpp` held the only `thread_local` in YimMenuV2. A manually
+   mapped image has no loader-created TLS index or per-thread TLS block, so any
+   access resolves through a TEB slot the loader never initialised. The variable
+   is now a plain `static int`, and `YimMenuV2.dll` exports no Thread Storage
+   Directory (verified with `dumpbin /headers`). The mapper also refuses any
+   image that declares a static TLS directory up front (`image requires loader
+   TLS`), and the selftest checks the same.
+2. **Stub pages tracked; freed only when no thread can still be in them.** The
+   0x6000 RX stub page used to be reused across stages and freed after a fixed
+   50 ms window on success. The driver reports threads left in flight
+   (`MC_STEP_INFLIGHT`, inside a call the stub made) or unrestored
+   (`MC_STEP_UNRESTORED`); a created thread or a stub that entered without its
+   flag also leaves a thread that may still reach the page. Every allocated
+   stub page is tracked: a touched page is never rewritten, and the next stage
+   gets a fresh 0x6000 page. A page with such a thread stays mapped for the
+   session; pages with no remaining thread are freed after one 50 ms grace
+   window for the ret epilogue.
+3. **Hide-module 1168 logged, not failed.** A manual map has no PEB entry, and
+   VAD surgery is off in this driver build, so the second
+   `MC_IOCTL_HIDE_MODULE` returns 1168 (`STATUS_NOT_FOUND`). That state now
+   prints an informational line (no PEB entry, VAD surgery off; no loader list
+   names it) instead of `hide-module failed`.
 4. **Selftest alignment updates.** Import/relocation counts track the rebuilt
-   menu; 12/12 checks pass.
+   menu; 13/13 checks pass.
 
 ## Build
 

@@ -1,0 +1,73 @@
+# Build output
+**/build/
+**/build-*/
+**/build-old-*/
+**/out/
+**/x64/
+**/Release/
+**/Debug/
+**/RelWithDebInfo/
+**/MinSizeRel/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/ZERO_CHECK/
+**/*.obj
+**/*.pdb
+**/*.ilk
+**/*.exp
+**/*.lib
+**/*.log
+**/*.tlog
+**/*.lastbuildstate
+**/*.vcxproj.user
+**/.vs/
+**/.cache/
+**/ALL_BUILD.vcxproj*
+**/ZERO_CHECK.vcxproj*
+
+# Local binaries and payloads (published as GitHub release assets)
+src/ui/build/
+src/inject/build/
+src/boot/build/
+src/loader/build/
+src/proxy/build/
+src/updater/build/
+src/build-yim/
+dist/
+artifacts/
+captures/
+logs/
+out/
+*.bak-*
+*.old
+*.new
+*.trace.log
+*.check.txt
+
+# Runtime caches
+*.bin
+*.dll
+*.exe
+*.sys
+*.pdb
+
+# Keep these runtime payloads out of git history; they are release assets.
+src/menu_core/be_shield/bin/
+tools/kdmapper/kdmapper/x64/
+tools/kdmapper/kdmapper/Release/
+tools/kdmapper/kdmapper/Debug/
+
+# Research notes and local assets stay local
+assets/
+docs/*.md
+!docs/ui-theme.md
+!docs/release.md
+docs/ui-shots/
+src/YimMenuV2/docs/
+
+# Self-test and scratch
+*.dmp
+*.dump
+reversing/
+research/

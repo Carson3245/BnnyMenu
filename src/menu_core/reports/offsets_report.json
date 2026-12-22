@@ -1,0 +1,41 @@
+{
+  "image": "ntdll.dll",
+  "scanned": "2026-12-04T15:42:48.151Z",
+  "total": 2,
+  "found": 2,
+  "unique": 0,
+  "multi": 2,
+  "missing": [],
+  "results": [
+    {
+      "name": "SelfTestPrologue",
+      "matches": 8,
+      "rva": 4104,
+      "section": ".text",
+      "other_rvas": [
+        4452,
+        5232,
+        5348,
+        5596,
+        6388,
+        6476,
+        6560
+      ]
+    },
+    {
+      "name": "SelfTestRip",
+      "matches": 8,
+      "rva": 4471,
+      "section": ".text",
+      "other_rvas": [
+        5747,
+        6591,
+        10191,
+        11987,
+        14347,
+        16435,
+        17763
+      ]
+    }
+  ]
+}

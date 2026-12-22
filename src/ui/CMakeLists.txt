@@ -41,18 +41,13 @@ target_link_libraries(BnnyUI PRIVATE
 
 set_property(TARGET BnnyUI PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
-# Self-contained output: payloads sit next to the exe.
+# Self-contained output: injector and shield driver sit next to the exe.
+# The mapped image (YimMenuV2.dll) and BnnyUpdater.exe are supplied separately.
 add_custom_command(TARGET BnnyUI POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/../menu_core/be_shield/build/be_shield.sys"
         "$<TARGET_FILE_DIR:BnnyUI>/be_shield.sys"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/../YimMenuV2/build/Release/YimMenuV2.dll"
-        "$<TARGET_FILE_DIR:BnnyUI>/YimMenuV2.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_SOURCE_DIR}/../inject/build/Release/BnnyInject.exe"
         "$<TARGET_FILE_DIR:BnnyUI>/BnnyInject.exe"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/../updater/build/Release/BnnyUpdater.exe"
-        "$<TARGET_FILE_DIR:BnnyUI>/BnnyUpdater.exe"
     VERBATIM)

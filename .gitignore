@@ -1,8 +1,5 @@
 # Build output
 **/build/
-**/build-*/
-**/build-old-*/
-**/out/
 **/x64/
 **/Release/
 **/Debug/
@@ -29,16 +26,8 @@
 # Local binaries and payloads (published as GitHub release assets)
 src/ui/build/
 src/inject/build/
-src/boot/build/
-src/loader/build/
-src/proxy/build/
-src/updater/build/
-src/build-yim/
+src/menu_core/be_shield/build/
 dist/
-artifacts/
-captures/
-logs/
-out/
 *.bak-*
 *.old
 *.new
@@ -58,16 +47,9 @@ tools/kdmapper/kdmapper/x64/
 tools/kdmapper/kdmapper/Release/
 tools/kdmapper/kdmapper/Debug/
 
-# Research notes and local assets stay local
-assets/
-docs/*.md
-!docs/ui-theme.md
-!docs/release.md
+# Local shots
 docs/ui-shots/
-src/YimMenuV2/docs/
 
-# Self-test and scratch
+# Dumps and scratch
 *.dmp
 *.dump
-reversing/
-research/

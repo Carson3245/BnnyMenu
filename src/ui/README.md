@@ -11,22 +11,22 @@ cmake --build build --config Release
 
 or `msbuild build\BnnyUI.vcxproj /p:Configuration=Release /p:Platform=x64 /m`.
 
-Output in `build/Release`:
+Output in `build/Release` (build `src\inject` and `src\menu_core\be_shield` first):
 
 ```
 BnnyUI.exe
 BnnyInject.exe
-BnnyUpdater.exe
 be_shield.sys
-YimMenuV2.dll
 ```
 
 ## Run
 
-Keep the five files together.
+Keep those three files together; copy the image to map (for example
+`YimMenuV2.dll`) beside the exe when `INJECT` is used.
 
 1. Close GTA V Enhanced; stop `BEService` if needed.
-2. Start `BnnyUI.exe` (accept UAC). `BnnyUpdater.exe --silent` runs automatically.
+2. Start `BnnyUI.exe` (accept UAC). `BnnyUpdater.exe --silent` runs
+   automatically if `BnnyUpdater.exe` is present beside the exe.
 3. `MAP & VERIFY` - map `be_shield.sys`, run its self-test.
 4. `LAUNCH GAME` - open GTA V Enhanced through Steam.
 5. `INJECT` - map `YimMenuV2.dll` once the game is running.

@@ -37,17 +37,17 @@ Expand-Archive "$wdk\wdk.zip" "$wdk\pkg" -Force
 $env:WDKContentRoot = "$wdk\pkg\c"
 ```
 
-Then, from the workspace root:
+Then, from the repository root:
 
 ```powershell
-cmake -S menu_core -B build -A x64
-cmake --build build --config Release
+cmake -S src\menu_core\be_shield -B src\menu_core\be_shield\build -G "Visual Studio 17 2022" -A x64
+cmake --build src\menu_core\be_shield\build --config Release
 ```
 
 Outputs with the Visual Studio generator:
 
-- `build\be_shield\be_shield.sys`
-- `build\be_shield\Release\shield_client.exe`
+- `src\menu_core\be_shield\build\be_shield.sys`
+- `src\menu_core\be_shield\build\Release\shield_client.exe`
 
 The checked-in `bin` copies were built with Ninja and WDK 10.0.26100.6584.
 
@@ -63,7 +63,7 @@ If the host's vulnerable-driver blocklist rejects the mapper's provider with `0x
 
 ```powershell
 # elevated PowerShell
-.\menu_core\be_shield\install.ps1
+.\src\menu_core\be_shield\install.ps1
 ```
 
 `install.ps1` copies `bin\be_shield.sys` to `System32\drivers`, creates the `BnnyShield` kernel service, starts it, and pings the device. It does not enable test signing.
@@ -102,7 +102,10 @@ shield_client cloak
 
 `attach` only hides a module that is already loaded; it is not an injector. `protect` removes user-mode VM access to the game from every other process except `BEService` (blocking BE's own scanner is a kick). `cloak` deletes the device name; run it last, because it closes the path for new client processes.
 
-YimMenuV2 calls `Shield::Apply()` at the top of `main.cpp`, which does hide-module, protect, cloak in one pass from inside the game. The loader (`loader/bin/BnnyLoader.exe`) uses the same device for kernel allocation and thread hijack; it pings and closes the device before injection, so it does not hold a client slot. Run the loader before the menu cloaks the device.
+`BnnyInject` opens the device through `\\?\GLOBALROOT\Device\BnnyShieldB4E1` for
+kernel allocation and thread hijack; it pings and closes the device before
+injection, so it does not hold a client slot. `BnnyUI` MAP & VERIFY maps
+`be_shield.sys` with the kdmapper library linked into `BnnyUI.exe`.
 
 ## Test
 
@@ -110,10 +113,10 @@ Offline smoke test, no BattlEye. This validates load, copy, PEB walk, VAD unlink
 
 ```powershell
 # elevated; test signing makes the driver loadable
-.\menu_core\be_shield\sign-test.ps1 -EnableTestSigning
+.\src\menu_core\be_shield\sign-test.ps1 -EnableTestSigning
 # reboot
-.\menu_core\be_shield\install.ps1
-.\menu_core\be_shield\test\offline.ps1
+.\src\menu_core\be_shield\install.ps1
+.\src\menu_core\be_shield\test\offline.ps1
 ```
 
 The harness starts `test\bin\host.exe`, loads `payload.dll`, reads its base/size from `walk`, checks the VAD with `VirtualQueryEx`, calls `hide-module`, and verifies the PEB entry, module list and VAD are gone while the host keeps executing the payload. It builds `host.exe` and `payload.dll` if they are missing.

@@ -81,7 +81,7 @@ pub fn driver_path() -> String {
 fn map_verify(log: &dyn Fn(String)) {
     let driver = driver_path();
     if !std::path::Path::new(&driver).is_file() {
-        log(format!("[-] {} missing next to BnnyMenu.exe", DRIVER));
+        log(format!("[-] {} missing at {} - extract the whole release zip (or run --update to repair)", DRIVER, driver));
         return;
     }
     let (game_pid, _) = win::find_game_process();

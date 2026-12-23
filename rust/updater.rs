@@ -263,6 +263,13 @@ pub fn cleanup_old() {
     }
 }
 
+/// True when one of the kit files is missing beside the exe, even though
+/// version.txt already matches the release. A boot repair reinstalls the kit.
+pub fn kit_incomplete() -> bool {
+    let dir = crate::win::server_dir();
+    KIT.iter().any(|k| !dir.join(k).is_file())
+}
+
 /// Persists the version this build writes on first start when running from a
 /// release staging folder that carries none.
 pub fn ensure_stamp() {

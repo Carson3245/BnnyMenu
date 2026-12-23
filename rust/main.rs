@@ -81,7 +81,8 @@ fn run_ui(args: &[String]) -> i32 {
     updater::cleanup_old();
     if !args.iter().any(|a| a == "--no-update") {
         if let Some(plan) = updater::check_latest() {
-            if updater::newer(&plan.version, &updater::current_version())
+            let repair = updater::kit_incomplete();
+            if (repair || updater::newer(&plan.version, &updater::current_version()))
                 && updater::install(&plan)
             {
                 if relaunch_self(args) {
@@ -119,7 +120,9 @@ fn main() {
                     std::process::exit(0);
                 }
                 Some(plan) => {
-                    if !updater::newer(&plan.version, &updater::current_version()) {
+                    if !updater::newer(&plan.version, &updater::current_version())
+                        && !updater::kit_incomplete()
+                    {
                         println!("up to date ({})", updater::current_version());
                         std::process::exit(0);
                     }

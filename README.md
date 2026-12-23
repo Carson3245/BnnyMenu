@@ -23,6 +23,7 @@ BnnyMenu.exe --check               preflight report -> BnnyMenu.check.txt
 BnnyMenu.exe --selftest <dll>      mapper selftest, no target
 BnnyMenu.exe --inject <args>       mapper worker (started by the terminal)
 BnnyMenu.exe --no-update           skip the boot update check
+BnnyMenu.exe --update              run only the update check (download/replace)
 ```
 
 ## Boot update

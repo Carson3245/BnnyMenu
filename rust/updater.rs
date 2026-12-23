@@ -88,7 +88,10 @@ pub fn check_latest() -> Option<UpdatePlan> {
     for a in assets {
         let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
         if name.eq_ignore_ascii_case(&zip) {
-            if let Some(u) = a.get("browser_download_url").and_then(|v| v.as_str()) {
+            // API asset URL with Accept: application/octet-stream resolves to a
+            // signed CDN URL anonymously; browser_download_url can lag behind
+            // visibility changes.
+            if let Some(u) = a.get("url").and_then(|v| v.as_str()) {
                 asset_url = Some(u.to_string());
             }
         }
@@ -129,6 +132,7 @@ fn download(url: &str, to: &Path) -> Result<(), String> {
     let mut resp = agent()
         .get(url)
         .header("User-Agent", "BnnyMenu")
+        .header("Accept", "application/octet-stream")
         .call()
         .map_err(|e| e.to_string())?;
     let mut file = fs::File::create(to).map_err(|e| e.to_string())?;

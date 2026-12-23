@@ -67,7 +67,7 @@ if ($Clean) {
         }
     }
 }
-gh release view $tag --repo $Repo *> $null
+cmd /c "gh release view $tag --repo $Repo >nul 2>&1"
 if ($LASTEXITCODE -eq 0) { gh release delete $tag --repo $Repo --yes --cleanup-tag | Out-Null }
 Run gh @("release", "create", $tag, $zip, "--repo", $Repo, "--title", $title, "--notes", $Notes, "--latest")
 Run gh @("release", "upload", $tag, $zip, "--repo", $Repo, "--clobber")

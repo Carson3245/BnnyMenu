@@ -111,6 +111,27 @@ fn main() {
     }
     match args.first().map(|s| s.as_str()) {
         Some("--selftest") => std::process::exit(inject::inject_main(&args)),
+        Some("--update") => {
+            updater::cleanup_old();
+            match updater::check_latest() {
+                None => {
+                    println!("offline or manifest unavailable");
+                    std::process::exit(0);
+                }
+                Some(plan) => {
+                    if !updater::newer(&plan.version, &updater::current_version()) {
+                        println!("up to date ({})", updater::current_version());
+                        std::process::exit(0);
+                    }
+                    if updater::install(&plan) {
+                        println!("updated to {}; restart the app", plan.version);
+                        std::process::exit(0);
+                    }
+                    println!("update to {} failed; files untouched", plan.version);
+                    std::process::exit(1);
+                }
+            }
+        }
         Some("--check") => std::process::exit(if write_check_report() { 0 } else { 1 }),
         _ => {}
     }

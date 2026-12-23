@@ -1,11 +1,11 @@
-﻿// main.cpp â€” console mapper. Maps a PE64 DLL into a running process through the
+// main.cpp â€” console mapper. Maps a PE64 DLL into a running process through the
 // be_shield device: allocation, section write, import resolution, relocation and
 // entry-point execution are all done from ring 0 handles, so no LdrLoadDll call
 // and no module entry exist in the target. The image is never visible to the
 // loader, which is what the file filter in BattlEye reads.
 //
-//   BnnyInject --name GTA5_Enhanced.exe --dll YimMenuV2.dll
-//   BnnyInject --pid 12548 --dll YimMenuV2.dll
+//   BnnyInject --name GTA5_Enhanced.exe --dll BnnyMenu.dll
+//   BnnyInject --pid 12548 --dll BnnyMenu.dll
 
 #include <windows.h>
 #include <tlhelp32.h>
@@ -1460,7 +1460,7 @@ extern "C" int bnny_inject_main(int argc, wchar_t** argv)
     // index taken from the dword at AddressOfIndex, then `[rax + index*8]`. This
     // mapper never asks the loader for a slot, never writes that index and never
     // copies the raw template, so the read lands in whatever a system DLL left
-    // at slot 0. The Dec 22 YimMenuV2 build carried exactly that (TLS directory
+    // at slot 0. The Dec 22 BnnyMenu build carried exactly that (TLS directory
     // at RVA 0x5a3c80, a `thread_local int` in its exception filter, callbacks
     // table all zero), which is a fault inside GTA with no injector line to
     // explain it. Refuse the image up front and say why.
@@ -1822,7 +1822,7 @@ extern "C" int bnny_inject_main(int argc, wchar_t** argv)
     wchar_t appdata[MAX_PATH]{};
     std::wstring menuLog;
     if (GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH))
-        menuLog = std::wstring(appdata) + L"\\\\YimMenuV2\\\\cout.log";
+        menuLog = std::wstring(appdata) + L"\\\\BnnyMenu\\\\cout.log";
 
     return VerifyPayload(pid, remoteBase, pe, menuLog.empty() ? nullptr : menuLog.c_str(),
                          g_runStart);

@@ -12,7 +12,7 @@ holds the terminal, the injector and the boot updater.
 | `src/inject` | static lib | PE mapper: map, imports, relocations, exceptions, entry (C++) |
 | `tools/kdmapper` | static lib | kdmapper + provider, mapped into `BnnyMenu.exe` through a C ABI (C++) |
 | `src/menu_core/be_shield` | `be_shield.sys` | Kernel hide layer and mapper device |
-| `src/YimMenuV2` | `YimMenuV2.dll` | In-game BnnyMenu (ImGui, Phosphor theme, stock gifting bridge) |
+| `src/BnnyMenu` | `BnnyMenu.dll` | In-game BnnyMenu (ImGui, Phosphor theme, stock gifting bridge) |
 | `docs/ui-theme.md` | - | Terminal theme and layout notes |
 
 ## Subcommands (same exe)
@@ -28,10 +28,14 @@ BnnyMenu.exe --update              run only the update check (download/replace)
 
 ## Boot update
 
+`BnnyMenu.exe` is built as a GUI-subsystem app, so no console window opens when
+the kit is started; the update check runs silently before the terminal window
+appears.
+
 On every start the app asks GitHub for the latest release of
 `Carson3245/BnnyMenu`. The tag is `v<version>`; a newer version means the
 single release asset `BnnyMenu-<version>.zip` (the whole kit: `BnnyMenu.exe`,
-`be_shield.sys`, `YimMenuV2.dll`, `version.txt`) is downloaded and extracted,
+`be_shield.sys`, `BnnyMenu.dll`, `version.txt`) is downloaded and extracted,
 kit files beside the exe are replaced wholesale and the app restarts. Unchanged
 bytes are left alone so a loaded driver is not disturbed. Offline, same or
 older version, or any failure: the UI starts from disk as-is.
@@ -42,7 +46,7 @@ Toolchain: Rust 1.99 (MSVC x64), VS 2022 Build Tools, CMake 3.20+,
 Windows SDK/WDK 10.0.26100, Node/LuaJIT/ImGui fetched by CMake.
 
 ```powershell
-.\release.ps1 -Build     # driver, kdmapper lib, injector lib, YimMenuV2, cargo
+.\release.ps1 -Build     # driver, kdmapper lib, injector lib, BnnyMenu, cargo
 .\release.ps1            # stage dist\BnnyMenu-<version>\ and .zip
 .\release.ps1 -Publish -Clean   # one release, one zip asset, old ones removed
 ```
@@ -59,7 +63,7 @@ cargo build --release
 
 ## Run
 
-Keep `BnnyMenu.exe`, `be_shield.sys` and `YimMenuV2.dll` together.
+Keep `BnnyMenu.exe`, `be_shield.sys` and `BnnyMenu.dll` together.
 
 1. Close GTA V Enhanced and stop `BEService`. Start `BnnyMenu.exe` (UAC).
 2. `MAP & VERIFY` - map `be_shield.sys`, run its self-test, hold the handle.
@@ -78,7 +82,7 @@ Keys: `F5` refresh, `R` toggle rain, `1` map, `2` launch, `3` inject,
 
 ## Credits
 
-kdmapper (upstream MIT/GPL notices retained under `tools/kdmapper`);
-YimMenuV2 lineage retained under `src/YimMenuV2`.
+kdmapper (upstream MIT/GPL notices retained under `tools/kdmapper`); in-game
+menu source under `src/BnnyMenu`.
 
 

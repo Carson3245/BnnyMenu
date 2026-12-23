@@ -7,10 +7,10 @@ path only when missing, and the entry stub runs from the device's APC route.
 ## Commands
 
 ```
-BnnyMenu.exe --name GTA5_Enhanced.exe --handle <h> --dll YimMenuV2.dll
+BnnyMenu.exe --name GTA5_Enhanced.exe --handle <h> --dll BnnyMenu.dll
 BnnyMenu.exe --name GTA5_Enhanced.exe --handle <h> --probe
 BnnyMenu.exe --handle <h> --resolve
-BnnyMenu.exe --selftest YimMenuV2.dll
+BnnyMenu.exe --selftest BnnyMenu.dll
 ```
 
 The terminal starts the mapper as `BnnyMenu.exe --inject <args>`; the mapper is
@@ -29,10 +29,10 @@ into its process.
 ## Crash fixes
 
 1. **TLS removed from the menu image; TLS-declaring images refused.**
-   `ExceptionHandler.cpp` held the only `thread_local` in YimMenuV2. A manually
+   `ExceptionHandler.cpp` held the only `thread_local` in BnnyMenu. A manually
    mapped image has no loader-created TLS index or per-thread TLS block, so any
    access resolves through a TEB slot the loader never initialised. The variable
-   is now a plain `static int`, and `YimMenuV2.dll` exports no Thread Storage
+   is now a plain `static int`, and `BnnyMenu.dll` exports no Thread Storage
    Directory (verified with `dumpbin /headers`). The mapper also refuses any
    image that declares a static TLS directory up front (`image requires loader
    TLS`), and the selftest checks the same.

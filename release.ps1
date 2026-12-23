@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $stage = Join-Path $root "dist\BnnyMenu-$Version"
-$kit = @("BnnyMenu.exe", "be_shield.sys", "YimMenuV2.dll")
+$kit = @("BnnyMenu.exe", "be_shield.sys", "BnnyMenu.dll")
 
 function Run([string]$file, [string[]]$arguments) {
     & $file @arguments
@@ -24,15 +24,15 @@ if ($Build) {
     Run cmake @("--build", "$root\tools\kdmapper\build", "--config", "Release")
     Run cmake @("-S", "$root\src\inject", "-B", "$root\src\inject\build", "-G", "Visual Studio 17 2022", "-A", "x64")
     Run cmake @("--build", "$root\src\inject\build", "--config", "Release")
-    Run cmake @("-S", "$root\src\YimMenuV2", "-B", "$root\src\YimMenuV2\build", "-G", "Visual Studio 17 2022", "-A", "x64")
-    Run cmake @("--build", "$root\src\YimMenuV2\build", "--config", "Release")
+    Run cmake @("-S", "$root\src\BnnyMenu", "-B", "$root\src\BnnyMenu\build", "-G", "Visual Studio 17 2022", "-A", "x64")
+    Run cmake @("--build", "$root\src\BnnyMenu\build", "--config", "Release")
     Run cargo @("build", "--release", "--manifest-path", "$root\Cargo.toml")
 }
 
 $inputs = [ordered]@{
     "BnnyMenu.exe"  = "$root\target\release\BnnyMenu.exe"
     "be_shield.sys" = "$root\src\menu_core\be_shield\build\be_shield.sys"
-    "YimMenuV2.dll" = "$root\src\YimMenuV2\build\Release\YimMenuV2.dll"
+    "BnnyMenu.dll" = "$root\src\BnnyMenu\build\Release\BnnyMenu.dll"
 }
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -46,7 +46,16 @@ foreach ($name in $inputs.Keys) {
 Set-Content (Join-Path $stage "version.txt") "$Version" -Encoding ASCII
 $zip = Join-Path $root "dist\BnnyMenu-$Version.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+# Compatibility entry: updaters through 2026.12.23.3 require YimMenuV2.dll in the
+# zip. They extract it and restart into the new exe, which then repairs the
+# renamed BnnyMenu.dll kit on its next boot. New updaters ignore this member.
+$zipRoot = Join-Path $root "dist\.zip-$Version"
+if (Test-Path -LiteralPath $zipRoot) { Remove-Item -LiteralPath $zipRoot -Recurse -Force }
+New-Item -ItemType Directory -Force -Path (Join-Path $zipRoot "compat") | Out-Null
+Copy-Item -Path (Join-Path $stage "*") -Destination $zipRoot -Force
+Copy-Item -LiteralPath (Join-Path $stage "BnnyMenu.dll") -Destination (Join-Path $zipRoot "compat\YimMenuV2.dll") -Force
+Compress-Archive -Path (Join-Path $zipRoot "*") -DestinationPath $zip
+Remove-Item -LiteralPath $zipRoot -Recurse -Force
 Write-Host "[+] staged $stage ($Version)"
 foreach ($f in $kit + @("version.txt")) {
     if (-not (Test-Path -LiteralPath (Join-Path $stage $f))) { throw "stage incomplete: $f" }
@@ -57,7 +66,7 @@ if (-not $Publish) { Write-Host "[*] not published; pass -Publish to create/uplo
 
 $tag = "v$Version"
 $title = "BnnyMenu $Version"
-if (-not $Notes) { $Notes = "BnnyMenu kit: one exe (terminal + mapper + boot updater), be_shield.sys, YimMenuV2.dll. Download BnnyMenu-$Version.zip, extract beside a previous copy; the app checks this release on boot and replaces itself." }
+if (-not $Notes) { $Notes = "BnnyMenu kit: one exe (terminal + mapper + boot updater), be_shield.sys, BnnyMenu.dll. Download BnnyMenu-$Version.zip, extract beside a previous copy; the app checks this release on boot and replaces itself." }
 if ($Clean) {
     $existing = @(gh release list --repo $Repo --limit 100 --json tagName --jq '.[].tagName')
     foreach ($t in $existing) {

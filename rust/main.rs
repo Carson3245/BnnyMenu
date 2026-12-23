@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 // main.rs — one app: boot update, desktop terminal, manual mapper and driver
 // mapping all live in BnnyMenu.exe. Subcommands stay in the same binary.
 mod inject;
@@ -9,10 +10,16 @@ mod win;
 
 use std::io::Write;
 
+/// Console output is best-effort: release builds are GUI-subsystem and have no
+/// console unless the caller redirected stdout/stderr (pipes, files, tests).
+fn say(line: &str) {
+    let _ = writeln!(std::io::stdout(), "{}", line);
+}
+
 fn write_check_report() -> bool {
     let dir = win::server_dir();
     let driver = dir.join("be_shield.sys");
-    let menu = dir.join("YimMenuV2.dll");
+    let menu = dir.join("BnnyMenu.dll");
     let mut report = String::new();
     report.push_str("BnnyMenu preflight\r\n");
     report.push_str(&format!(
@@ -61,7 +68,7 @@ fn write_check_report() -> bool {
         }
         Err(_) => return false,
     }
-    print!("{}", report);
+    let _ = std::io::stdout().write_all(report.as_bytes());
     win::file_size(&driver).is_some() && win::file_size(&menu).is_some()
 }
 
@@ -98,7 +105,7 @@ fn run_ui(args: &[String]) -> i32 {
     match ui::run() {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("BnnyMenu: {}", e);
+            let _ = writeln!(std::io::stderr(), "BnnyMenu: {}", e);
             1
         }
     }
@@ -116,21 +123,21 @@ fn main() {
             updater::cleanup_old();
             match updater::check_latest() {
                 None => {
-                    println!("offline or manifest unavailable");
+                    say("offline or manifest unavailable");
                     std::process::exit(0);
                 }
                 Some(plan) => {
                     if !updater::newer(&plan.version, &updater::current_version())
                         && !updater::kit_incomplete()
                     {
-                        println!("up to date ({})", updater::current_version());
+                        say(&format!("up to date ({})", updater::current_version()));
                         std::process::exit(0);
                     }
                     if updater::install(&plan) {
-                        println!("updated to {}; restart the app", plan.version);
+                        say(&format!("updated to {}; restart the app", plan.version));
                         std::process::exit(0);
                     }
-                    println!("update to {} failed; files untouched", plan.version);
+                    say(&format!("update to {} failed; files untouched", plan.version));
                     std::process::exit(1);
                 }
             }

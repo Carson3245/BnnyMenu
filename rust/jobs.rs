@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock};
 use crate::inject;
 use crate::win::{self, HANDLE};
 
-pub const MENU_DLL: &str = "YimMenuV2.dll";
+pub const MENU_DLL: &str = "BnnyMenu.dll";
 pub const DRIVER: &str = "be_shield.sys";
 
 static HELD: OnceLock<Mutex<Option<usize>>> = OnceLock::new();

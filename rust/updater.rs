@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const REPO: &str = "Carson3245/BnnyMenu";
-const KIT: &[&str] = &["BnnyMenu.exe", "be_shield.sys", "YimMenuV2.dll"];
+const KIT: &[&str] = &["BnnyMenu.exe", "be_shield.sys", "BnnyMenu.dll"];
 const STAMP: &str = "version.txt";
 
 pub struct UpdatePlan {
@@ -260,6 +260,13 @@ pub fn cleanup_old() {
     for k in KIT.iter().chain([STAMP].iter()) {
         let _ = fs::remove_file(dir.join(format!("{}.old", k)));
         let _ = fs::remove_file(dir.join(format!("{}.new", k)));
+    }
+    // Releases before the rename shipped the menu as YimMenuV2.dll. Once the
+    // renamed kit is on disk the old file is dead weight; drop it.
+    if dir.join("BnnyMenu.dll").is_file() {
+        for name in ["YimMenuV2.dll", "YimMenuV2.dll.old", "YimMenuV2.dll.new"] {
+            let _ = fs::remove_file(dir.join(name));
+        }
     }
 }
 

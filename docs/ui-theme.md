@@ -1,16 +1,16 @@
-# BnnyUI - theme and layout
+# BnnyMenu terminal - theme and layout
 
-Win32 + GDI, no toolkit. Rebuilt 2026-12-22 against antislop (core + ui) in
-`during` mode.
+Rust + eframe/egui. The C++ Win32 launcher became the `BnnyMenu` terminal in
+`BnnyMenu.exe`. Rebuilt against antislop (core + ui) in `during` mode.
 
 Source is split by responsibility:
 
 | File | Owns |
 |---|---|
-| `src/ui/theme.h` / `theme.cpp` | palette, DPI scale, six Consolas fonts, `Mix` |
-| `src/ui/widgets.h` / `widgets.cpp` | fill, panel, hairline, text, scanlines, corner ticks, segmented state bar, button states |
-| `src/ui/rainfx.h` / `rainfx.cpp` | two-layer digital rain |
-| `src/ui/main.cpp` | layout, status, jobs, log, input, window lifecycle |
+| `rust/ui.rs` | palette, Consolas faces, header, rail actions, 2x2 cards, log, keys |
+| `rust/rain.rs` | two-layer digital rain |
+| `rust/jobs.rs` | worker threads: map & verify, launch, inject |
+| `rust/updater.rs` | boot check, zip kit download, replace, restart |
 
 ## Design Read
 
@@ -140,10 +140,8 @@ warning, `[+]` accent for a result, `[*]` / `[=]` / `[i]` muted for notes, body
 ## Build
 
 ```
-msbuild src\ui\build\BnnyUI.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+cargo build --release
 ```
 
-Both `BnnyUI.vcxproj` and `CMakeLists.txt` list `theme.cpp`, `widgets.cpp` and
-`rainfx.cpp`. `--check` runs the non-elevated preflight and writes
-`BnnyUI.check.txt` next to the exe; used as the smoke test for this pass (exit
-0, shield online, build 26300).
+`rust/main.rs` hosts the terminal and the subcommands. `--check` runs the
+non-elevated preflight and writes `BnnyMenu.check.txt` next to the exe.

@@ -1,4 +1,4 @@
-// main.cpp — console mapper. Maps a PE64 DLL into a running process through the
+﻿// main.cpp â€” console mapper. Maps a PE64 DLL into a running process through the
 // be_shield device: allocation, section write, import resolution, relocation and
 // entry-point execution are all done from ring 0 handles, so no LdrLoadDll call
 // and no module entry exist in the target. The image is never visible to the
@@ -1314,7 +1314,7 @@ namespace
 int VerifyPayload(DWORD pid, uint64_t base, const PeImage& pe, const wchar_t* logPath,
                   const FILETIME& since);
 
-int wmain(int argc, wchar_t** argv)
+extern "C" int bnny_inject_main(int argc, wchar_t** argv)
 {
     // stdout is a file when the UI launches this process: block buffering would
     // lose every line written before a crash. Unbuffered output plus a crash

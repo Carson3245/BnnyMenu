@@ -24,14 +24,14 @@
 **/ZERO_CHECK.vcxproj*
 
 # Local binaries and payloads (published as GitHub release assets)
-src/ui/build/
+target/
 src/inject/build/
+tools/kdmapper/build/
+src/YimMenuV2/build/
 src/menu_core/be_shield/build/
 dist/
-*.bak-*
-*.old
-*.new
-*.trace.log
+rust/*.log
+rust/cargo-build.log
 *.check.txt
 
 # Runtime caches
@@ -46,6 +46,8 @@ src/menu_core/be_shield/bin/
 tools/kdmapper/kdmapper/x64/
 tools/kdmapper/kdmapper/Release/
 tools/kdmapper/kdmapper/Debug/
+src/YimMenuV2/build-old-*/
+src/YimMenuV2/build-*/
 
 # Local shots
 docs/ui-shots/
@@ -53,3 +55,7 @@ docs/ui-shots/
 # Dumps and scratch
 *.dmp
 *.dump
+
+# Source submenu named Debug is code, not a build configuration
+!src/YimMenuV2/src/game/frontend/submenus/Debug/
+!src/YimMenuV2/src/game/frontend/submenus/Debug/**

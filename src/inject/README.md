@@ -7,14 +7,16 @@ path only when missing, and the entry stub runs from the device's APC route.
 ## Commands
 
 ```
-BnnyInject --name GTA5_Enhanced.exe --handle <h> --dll YimMenuV2.dll
-BnnyInject --name GTA5_Enhanced.exe --handle <h> --probe
-BnnyInject --handle <h> --resolve
-BnnyInject --selftest YimMenuV2.dll
+BnnyMenu.exe --name GTA5_Enhanced.exe --handle <h> --dll YimMenuV2.dll
+BnnyMenu.exe --name GTA5_Enhanced.exe --handle <h> --probe
+BnnyMenu.exe --handle <h> --resolve
+BnnyMenu.exe --selftest YimMenuV2.dll
 ```
 
-The UI obtains the inheritable handle and passes it as `--handle`; the device
-name is cloaked by then.
+The terminal starts the mapper as `BnnyMenu.exe --inject <args>`; the mapper is
+a C++ static library (`bnny_inject_lib`) linked into the one Rust exe. The UI
+obtains the inheritable handle after MAP & VERIFY and passes it as `--handle`;
+the device name is cloaked by then.
 
 ## What was removed
 

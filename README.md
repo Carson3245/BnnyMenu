@@ -1,74 +1,72 @@
 # BnnyMenu
 
-Matrix-themed Win32 launcher and manual mapper for GTA V Enhanced (build 26300).
+Matrix-themed Win32 terminal for GTA V Enhanced (build 26300): in-game menu,
+manual mapper and kernel shield in one kit. One executable, `BnnyMenu.exe`,
+holds the terminal, the injector and the boot updater.
 
 ## Components
 
 | Path | Output | Purpose |
 |---|---|---|
-| `src/ui` | `BnnyUI.exe` | Matrix launcher: MAP & VERIFY, LAUNCH GAME, INJECT, REFRESH; 2x2 status cards; log |
-| `src/inject` | `BnnyInject.exe` | Manual mapper over the `be_shield` device: PE map, imports, relocations, exceptions, entry call |
+| `rust/` + `Cargo.toml` | `BnnyMenu.exe` | Terminal UI, boot updater, subcommand host (Rust / eframe) |
+| `src/inject` | static lib | PE mapper: map, imports, relocations, exceptions, entry (C++) |
+| `tools/kdmapper` | static lib | kdmapper + provider, mapped into `BnnyMenu.exe` through a C ABI (C++) |
 | `src/menu_core/be_shield` | `be_shield.sys` | Kernel hide layer and mapper device |
-| `tools/kdmapper` | `kdmapper` libs | Driver mapping used by `BnnyUI` MAP & VERIFY |
+| `src/YimMenuV2` | `YimMenuV2.dll` | In-game BnnyMenu (ImGui, Phosphor theme, stock gifting bridge) |
+| `docs/ui-theme.md` | - | Terminal theme and layout notes |
 
-`INJECT` maps an image supplied beside `BnnyUI.exe` (default `YimMenuV2.dll`); the
-mapped image is not built from this tree.
+## Subcommands (same exe)
+
+```
+BnnyMenu.exe                       open the terminal
+BnnyMenu.exe --check               preflight report -> BnnyMenu.check.txt
+BnnyMenu.exe --selftest <dll>      mapper selftest, no target
+BnnyMenu.exe --inject <args>       mapper worker (started by the terminal)
+BnnyMenu.exe --no-update           skip the boot update check
+```
+
+## Boot update
+
+On every start the app asks GitHub for the latest release of
+`Carson3245/BnnyMenu`. The tag is `v<version>`; a newer version means the
+single release asset `BnnyMenu-<version>.zip` (the whole kit: `BnnyMenu.exe`,
+`be_shield.sys`, `YimMenuV2.dll`, `version.txt`) is downloaded and extracted,
+kit files beside the exe are replaced wholesale and the app restarts. Unchanged
+bytes are left alone so a loaded driver is not disturbed. Offline, same or
+older version, or any failure: the UI starts from disk as-is.
 
 ## Build
 
-Toolchain: Visual Studio 2022 Build Tools (MSVC x64), CMake 3.20+, Windows SDK
-10.0.26100; the driver needs WDK 10.0.26100 kernel headers and libs.
+Toolchain: Rust 1.99 (MSVC x64), VS 2022 Build Tools, CMake 3.20+,
+Windows SDK/WDK 10.0.26100, Node/LuaJIT/ImGui fetched by CMake.
 
 ```powershell
-# Driver (WDK; produces src\menu_core\be_shield\build\be_shield.sys)
-cmake -S src\menu_core\be_shield -B src\menu_core\be_shield\build -G "Visual Studio 17 2022" -A x64
-cmake --build src\menu_core\be_shield\build --config Release
+.\release.ps1 -Build     # driver, kdmapper lib, injector lib, YimMenuV2, cargo
+.\release.ps1            # stage dist\BnnyMenu-<version>\ and .zip
+.\release.ps1 -Publish -Clean   # one release, one zip asset, old ones removed
+```
 
-# Injector
+Direct build of the exe:
+
+```powershell
+cmake -S tools\kdmapper -B tools\kdmapper\build -G "Visual Studio 17 2022" -A x64
+cmake --build tools\kdmapper\build --config Release
 cmake -S src\inject -B src\inject\build -G "Visual Studio 17 2022" -A x64
 cmake --build src\inject\build --config Release
-
-# Launcher (stages be_shield.sys and BnnyInject.exe beside BnnyUI.exe)
-cmake -S src\ui -B src\ui\build -G "Visual Studio 17 2022" -A x64
-cmake --build src\ui\build --config Release
+cargo build --release
 ```
 
 ## Run
 
-Keep these files together in one folder:
+Keep `BnnyMenu.exe`, `be_shield.sys` and `YimMenuV2.dll` together.
 
-```
-BnnyUI.exe
-BnnyInject.exe
-be_shield.sys
-```
+1. Close GTA V Enhanced and stop `BEService`. Start `BnnyMenu.exe` (UAC).
+2. `MAP & VERIFY` - map `be_shield.sys`, run its self-test, hold the handle.
+3. `LAUNCH GAME` - publishes the device name and opens GTA V Enhanced.
+4. `INJECT` at the main menu; Insert opens the in-game BnnyMenu terminal.
 
-Copy the image to map (for example `YimMenuV2.dll`) beside them.
-
-1. Close GTA V Enhanced and stop `BEService`.
-2. Start `BnnyUI.exe` and accept UAC.
-3. `MAP & VERIFY`, then `LAUNCH GAME`, wait for the main menu, then `INJECT`.
-4. Insert opens the menu.
-
-`BnnyUI.exe --check` runs the non-elevated preflight and writes `BnnyUI.check.txt`.
-`BnnyInject.exe --selftest YimMenuV2.dll` checks PE parse, imports, relocations,
-exceptions and stubs without a target.
-
-If `BnnyUpdater.exe` is present beside `BnnyUI.exe`, the launcher starts it
-silently; it reads `latest.ini` from GitHub Releases and verifies SHA-256.
-
-## Release
-
-```powershell
-# bump VERSION, build driver/injector/launcher, stage dist\BnnyMenu-<version>, zip
-.\release.ps1 -Build
-
-# publish to GitHub Releases (requires gh auth)
-.\release.ps1 -Publish
-```
-
-The staged release contains `BnnyUI.exe`, `BnnyInject.exe`, `be_shield.sys`,
-`version.txt`, `latest.ini` and `BnnyMenu-<version>.zip`.
+Keys: `F5` refresh, `R` toggle rain, `1` map, `2` launch, `3` inject,
+`4` clear log.
 
 ## Boundaries
 
@@ -79,4 +77,7 @@ The staged release contains `BnnyUI.exe`, `BnnyInject.exe`, `be_shield.sys`,
 
 ## Credits
 
-kdmapper (upstream MIT/GPL notices retained under `tools/kdmapper`).
+kdmapper (upstream MIT/GPL notices retained under `tools/kdmapper`);
+YimMenuV2 lineage retained under `src/YimMenuV2`.
+
+

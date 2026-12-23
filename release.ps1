@@ -3,11 +3,13 @@ param(
     [string]$Repo = "Carson3245/BnnyMenu",
     [switch]$Build,
     [switch]$Publish,
+    [switch]$Clean,
     [string]$Notes = ""
 )
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $stage = Join-Path $root "dist\BnnyMenu-$Version"
+$kit = @("BnnyMenu.exe", "be_shield.sys", "YimMenuV2.dll")
 
 function Run([string]$file, [string[]]$arguments) {
     & $file @arguments
@@ -18,47 +20,55 @@ if ($Version -notmatch '^\d+(\.\d+){1,3}$') { throw "Version must be numeric dot
 if ($Build) {
     Run cmake @("-S", "$root\src\menu_core\be_shield", "-B", "$root\src\menu_core\be_shield\build", "-G", "Visual Studio 17 2022", "-A", "x64")
     Run cmake @("--build", "$root\src\menu_core\be_shield\build", "--config", "Release")
+    Run cmake @("-S", "$root\tools\kdmapper", "-B", "$root\tools\kdmapper\build", "-G", "Visual Studio 17 2022", "-A", "x64")
+    Run cmake @("--build", "$root\tools\kdmapper\build", "--config", "Release")
     Run cmake @("-S", "$root\src\inject", "-B", "$root\src\inject\build", "-G", "Visual Studio 17 2022", "-A", "x64")
     Run cmake @("--build", "$root\src\inject\build", "--config", "Release")
-    Run cmake @("-S", "$root\src\ui", "-B", "$root\src\ui\build", "-G", "Visual Studio 17 2022", "-A", "x64")
-    Run cmake @("--build", "$root\src\ui\build", "--config", "Release")
+    Run cmake @("-S", "$root\src\YimMenuV2", "-B", "$root\src\YimMenuV2\build", "-G", "Visual Studio 17 2022", "-A", "x64")
+    Run cmake @("--build", "$root\src\YimMenuV2\build", "--config", "Release")
+    Run cargo @("build", "--release", "--manifest-path", "$root\Cargo.toml")
 }
 
 $inputs = [ordered]@{
-    "BnnyUI.exe"     = "$root\src\ui\build\Release\BnnyUI.exe"
-    "BnnyInject.exe" = "$root\src\inject\build\Release\BnnyInject.exe"
-    "be_shield.sys"  = "$root\src\ui\build\Release\be_shield.sys"
+    "BnnyMenu.exe"  = "$root\target\release\BnnyMenu.exe"
+    "be_shield.sys" = "$root\src\menu_core\be_shield\build\be_shield.sys"
+    "YimMenuV2.dll" = "$root\src\YimMenuV2\build\Release\YimMenuV2.dll"
 }
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-$lines = @("version=$Version")
 foreach ($name in $inputs.Keys) {
     $src = $inputs[$name]
-    if (-not (Test-Path $src)) { throw "missing build output: $src" }
+    if (-not (Test-Path -LiteralPath $src)) { throw "missing build output: $src" }
     $dst = Join-Path $stage $name
-    Copy-Item $src $dst -Force
-    $hash = (Get-FileHash $dst -Algorithm SHA256).Hash.ToLowerInvariant()
-    $lines += "file=$name sha256=$hash"
-    Write-Host ("  {0,-16} {1,9}  {2}" -f $name, (Get-Item $dst).Length, $hash.Substring(0, 12))
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+    Write-Host ("  {0,-14} {1,9}" -f $name, (Get-Item -LiteralPath $dst).Length)
 }
 Set-Content (Join-Path $stage "version.txt") "$Version" -Encoding ASCII
-Set-Content (Join-Path $stage "latest.ini") ($lines -join "`n") -Encoding ASCII
 $zip = Join-Path $root "dist\BnnyMenu-$Version.zip"
-if (Test-Path $zip) { Remove-Item $zip -Force }
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
+Write-Host "[+] staged $stage ($Version)"
+foreach ($f in $kit + @("version.txt")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $stage $f))) { throw "stage incomplete: $f" }
+}
+
 Write-Host "[+] staged $stage ($Version)"
 if (-not $Publish) { Write-Host "[*] not published; pass -Publish to create/upload the GitHub release"; exit 0 }
 
 $tag = "v$Version"
 $title = "BnnyMenu $Version"
-if (-not $Notes) { $Notes = "BnnyUI (4 actions, Matrix theme) + BnnyInject + be_shield.sys." }
-cmd /c "gh release view $tag --repo $Repo >nul 2>&1"
-if ($LASTEXITCODE -ne 0) {
-    Run gh @("release", "create", $tag, $zip, "--repo", $Repo, "--title", $title, "--notes", $Notes)
+if (-not $Notes) { $Notes = "BnnyMenu kit: one exe (terminal + mapper + boot updater), be_shield.sys, YimMenuV2.dll. Download BnnyMenu-$Version.zip, extract beside a previous copy; the app checks this release on boot and replaces itself." }
+if ($Clean) {
+    $existing = @(gh release list --repo $Repo --limit 100 --json tagName --jq '.[].tagName')
+    foreach ($t in $existing) {
+        if ($t) {
+            gh release delete $t --repo $Repo --yes --cleanup-tag 2>$null | Out-Null
+            Write-Host "[+] removed release $t"
+        }
+    }
 }
-$assets = @($zip, (Join-Path $stage "latest.ini"))
-foreach ($name in $inputs.Keys) { $assets += Join-Path $stage $name }
-$assets += Join-Path $stage "version.txt"
-$uploadArgs = @("release", "upload", $tag, "--repo", $Repo, "--clobber") + $assets
-Run gh $uploadArgs
-Write-Host "[+] published $tag to $Repo"
+gh release view $tag --repo $Repo *> $null
+if ($LASTEXITCODE -eq 0) { gh release delete $tag --repo $Repo --yes --cleanup-tag | Out-Null }
+Run gh @("release", "create", $tag, $zip, "--repo", $Repo, "--title", $title, "--notes", $Notes, "--latest")
+Run gh @("release", "upload", $tag, $zip, "--repo", $Repo, "--clobber")
+Write-Host "[+] published $tag with single asset $(Split-Path -Leaf $zip)"
